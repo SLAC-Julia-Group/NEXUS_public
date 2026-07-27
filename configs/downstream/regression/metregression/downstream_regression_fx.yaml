@@ -1,0 +1,218 @@
+name: met_regression_fx
+
+# ============================================================
+# fx = Frozen pretrained encoder (linear probe)
+# Encoder weights loaded from pretrained backbone, frozen.
+# Only the regression head is trained.
+# ============================================================
+
+pretrained:
+  model_path: "pretrained_backbones/3.3M_unsym_backbone/training/best_model.keras"
+  config_path: "pretrained_backbones/3.3M_unsym_backbone/config.yaml"
+  reinitialize_weights: false
+
+# ============================================================
+# Data
+# ============================================================
+data:
+  train_data_fraction: 1.0
+  dsid_sampling_mode:
+      train: "random"
+      val: "sequential"
+      test: "sequential"
+  datasets:
+    # - name: "QCD"
+    #   data_dir: "processed_data/met_regression/QCD"
+    #   target_key: "truth_met"
+    #   filter_negative_weights:
+    #     train: true
+    #     val: true
+    #     test: false
+    #   allow_oversampling:
+    #     train: true
+    #     val: false
+    #     test: false
+    #   dsid_sampling:
+    #     train:
+    #       '364700': 7692
+    #       '364701': 7692
+    #       '364702': 7692
+    #       '364703': 7692
+    #       '364704': 7692
+    #       '364705': 7692
+    #       '364706': 7692
+    #       '364707': 7692
+    #       '364708': 7692
+    #       '364709': 7692
+    #       '364710': 7692
+    #       '364711': 7692
+    #       '364712': 7692
+    #     val:
+    #       '364700': 769
+    #       '364701': 769
+    #       '364702': 769
+    #       '364703': 769
+    #       '364704': 769
+    #       '364705': 769
+    #       '364706': 769
+    #       '364707': 769
+    #       '364708': 769
+    #       '364709': 769
+    #       '364710': 769
+    #       '364711': 769
+    #       '364712': 769
+    #     test: null
+
+    # - name: "ttbar_lephad"
+    #   data_dir: "processed_data/met_regression/ttbar_lephad"
+    #   target_key: "truth_met"
+    #   filter_negative_weights:
+    #     train: true
+    #     val: true
+    #     test: false
+    #   allow_oversampling:
+    #     train: true
+    #     val: false
+    #     test: false
+    #   dsid_sampling:
+    #     train:
+    #       '411233': 100000
+    #     val:
+    #       '411233': 10000
+    #     test: null
+
+    # - name: 'ttbar_leplep'
+    #   data_dir: 'processed_data/met_regression/ttbar_leplep'
+    #   target_key: "truth_met"
+    #   filter_negative_weights:
+    #     train: true
+    #     val: true
+    #     test: false
+    #   allow_oversampling:
+    #     train: true
+    #     val: false
+    #     test: false
+    #   dsid_sampling:
+    #     train:
+    #       '411234': 100000
+    #     val:
+    #       '411234': 10000
+    #     test: null
+
+    - name: "ZZ_invinv"
+      data_dir: "processed_data/met_regression/ZZ_invinv"
+      target_key: "truth_met"
+      filter_negative_weights:
+        train: true
+        val: true
+        test: false
+      allow_oversampling:
+        train: true
+        val: false
+        test: false
+      dsid_sampling:
+        train:
+          '700605': 100000
+        val:
+          '700605': 10000
+        test: null
+    
+    # - name: 'W_lep+jets'
+    #   data_dir: 'processed_data/met_regression/W_lep+jets'
+    #   target_key: "truth_met"
+    #   filter_negative_weights:
+    #     train: true  
+    #     val: true   
+    #     test: false
+    #   allow_oversampling:
+    #     train: true
+    #     val: false
+    #     test: false
+    #   dsid_sampling:
+    #     train:
+    #       '700338': 16667
+    #       '700339': 16667
+    #       '700340': 16667
+    #       '700341': 16667
+    #       '700342': 16667
+    #       '700343': 16667
+    #     val:
+    #       '700338': 1667
+    #       '700339': 1667
+    #       '700340': 1667
+    #       '700341': 1667
+    #       '700342': 1667
+    #       '700343': 1667
+    #     test: null
+
+  random_seed: 42
+
+# ============================================================
+# Model
+# ============================================================
+model:
+  type: "regression"
+
+  # Unbinned: predict log(1 + MET/50) as a continuous scalar.
+  # To recover physical MET [GeV]: MET = 50 * (exp(prediction) - 1)
+  regression_mode: "unbinned"
+  target_key: "truth_met"
+
+  # Inverse preprocessing: recover physical MET [GeV] from model targets
+  # Forward: y = log(1 + MET/50) / 3   →   Inverse: MET = (exp(y * 3) - 1) * 50
+  target_preprocessing:
+    method: "log"
+    params: {add: 1.0, scale: 50.0, divisor: 3.0}
+    unit: "GeV"
+
+  # Loss for unbinned mode: "mse" | "mae" | "huber"
+  loss: "mse"
+
+  freeze_encoder: true   # Frozen pretrained encoder (linear probe)
+
+  head:
+    hidden_layers: null
+    activation: "relu"
+    dropout: 0.0
+    batch_norm: false
+
+# ============================================================
+# Training
+# ============================================================
+training:
+  batch_size: 30720
+  epochs: 1000
+  random_seed: 42
+
+  head_learning_rate: 0.001
+  encoder_learning_rate: 0.001
+
+  lr_scheduler: "constant"
+  lr_reduction_factor: 0.5
+  lr_patience: 20
+  lr_min: 1e-7
+
+  early_stopping: true
+  patience: 30
+
+  # Checkpointing
+  checkpoint_dir: "runs"
+  save_every: 20
+  keep_last_n: 3
+
+  # Logging
+  log_every: 50
+
+  # Device
+  device: "cuda"
+  num_workers: 4
+
+# ============================================================
+# Evaluation
+# ============================================================
+evaluation:
+  output_dir: "evaluations"
+  plots:
+    scatter: true       # True vs predicted scatter (log-space)
+    residuals: true     # (pred - true) histogram
+    distributions: true # Overlay of true and predicted distributions

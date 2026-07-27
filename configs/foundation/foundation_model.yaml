@@ -1,0 +1,213 @@
+# Foundation Model Training Configuration
+# Template for training autoencoder on ATLAS Open Data
+
+name: foundation_model
+# ============================================================================
+# DATA CONFIGURATION
+# ============================================================================
+data:
+  data_path: "atlas_data"
+
+  # Run selection: 3 normal run for testing
+  run_numbers: "first:8"
+
+  # Signal samples: small selection for testing
+  # signal_keys: ["zprime_tt", "zprime_tautau", "wprime_tb_had", "leptoquark", "wprime_tb_lep"]
+  signal_keys: []
+
+  # Download limits
+  catalog_limit: 35
+  event_limit: null      # All events per catalog
+
+  # ========== Track Configuration ==========
+  # Features to extract from ROOT files (used for visualization, cuts, sorting)
+  track_features: ["eta", "pt", "phi", "d0", "z0", "chiSquared"]
+
+  track_cuts:
+    - {feature: "d0", min: -10.0, max: 10.0}  # |d0| < 10
+
+  max_tracks: 30         # Top 30 leading pT tracks
+  sort_by: "pt"
+
+  # Features to input to the model (subset of track_features after preprocessing)
+  # These are the actual inputs the model will receive
+  model_input_features: ["eta", "pt", "phi", "d0", "z0", "chiSquared"]
+
+  # Track preprocessing (applied AFTER cuts and selection)
+  # Available methods:
+  #   - log: log(add + x/scale) / divisor, unified flexible log transform
+  #     Examples: {add: 1, scale: 50} → log(1 + x/50) for spread
+  #               {add: 1, scale: 1, divisor: 10} → log(1 + x) / 10 traditional
+  #   - linear_tanh: x/a + tanh(x/b), balanced linear + saturation (EXCELLENT for pT!)
+  #   - sqrt: sqrt(x), mild compression for heavy tails
+  #   - arcsinh: arcsinh(x) / divisor, symmetric heavy-tail handling
+  #   - tanh: tanh(x / scale), bounds to [-1, 1], aggressive suppression
+  #   - scale: x / divisor, manual scaling
+  track_preprocessing:
+    eta: {method: "scale", divisor: 2.5}
+    pt: {method: "log", add: 0.001, scale: 0.2, divisor: 5.0}     # Alternatives: {method: "linear_tanh", a: 10, b: 100} or {method: "sqrt"}
+    phi: {method: "scale", divisor: 3.0}
+    d0: {method: "scale", divisor: 10.0}
+    z0: {method: "scale", divisor: 200.0}
+    chiSquared: {method: "scale", divisor: 300.0}
+
+  # ========== Jet Configuration ==========
+  jet_features: []  # Disable jets for now
+  jet_cuts: []
+  max_jets: 0
+
+  jet_preprocessing: {}
+
+  # ========== Electron Configuration ==========
+  electron_features: []  # Disable electrons for now
+  electron_cuts: []
+  max_electrons: 0
+
+  electron_preprocessing: {}
+
+  # ========== Padding Configuration ==========
+  padding_value: 0.0     # Padding value for fixed-length arrays
+
+  # ========== Normalization (Dataset-level, optional) ==========
+  apply_normalization: false  # Apply z-score normalization (computed from training data)
+
+  # ========== Data Splits ==========
+  train_fraction: 0.84
+  val_fraction: 0.08
+  test_fraction: 0.08
+  shuffle: true
+  random_seed: 42
+
+  # ========== Output ==========
+  output_dir: "processed_data/background_first8_35catalogs_0.84trainsplit_20265982"
+
+# ============================================================================
+# MODEL CONFIGURATION (Foundation Model - Large Scale Training)
+# ============================================================================
+model:
+  type: "autoencoder"
+
+  # Architecture: DEEPER network for hierarchical feature learning
+  # Research shows depth > width for foundation models (BERT, GPT, etc.)
+  # Input: 180 (30 tracks × 6 features) → bottleneck → reconstruction
+  encoder_layers: [320, 256, 160, 128, 96]  # 5 layers: gradual compression
+  latent_dim: 64                             # Rich 64-dim representation
+  decoder_layers: [96, 128, 160, 256, 320]  # Symmetric decoder
+
+  # Activation: GELU performs better than ReLU for deep networks
+  # Smoother gradients, handles vanishing gradient better
+  activation: "gelu"
+
+  # Progressive dropout: smaller values for initial training
+  dropout: [0.0, 0.05, 0.05, 0.1, 0.1]     # 5 layers: 0%→10%
+
+  batch_norm: false                  # Batch normalization (default: off)
+
+  # Loss: Huber is robust to outliers common in HEP data
+  # More stable than MSE for physics measurements
+  loss: "huber"
+
+  # Future: VAE support (not yet implemented)
+  use_variational: false
+  beta: 1.0
+
+# ============================================================================
+# TRAINING CONFIGURATION
+# ============================================================================
+training:
+  batch_size: 92160
+  epochs: 1000                       # Default: 1000 epochs
+  learning_rate: 0.001
+
+  # Learning rate scheduler
+  lr_scheduler: "reduce_on_plateau"  # Options: "constant", "reduce_on_plateau"
+  lr_reduction_factor: 0.5           # For reduce_on_plateau
+  lr_patience: 10                    # For reduce_on_plateau
+  lr_min: 1e-7                      # Minimum learning rate
+
+  # Early stopping
+  early_stopping: true
+  patience: 30                       # Early stopping patience
+
+  # Checkpointing
+  checkpoint_dir: "runs"
+  save_every: 30                     # Save checkpoint every N epochs
+  keep_last_n: 3                    # Keep last N checkpoints
+
+  # Logging
+  log_every: 100                     # Log every N steps
+
+  # Device
+  device: "cuda"                     # Auto-detect if not available
+  num_workers: 4
+
+# ============================================================================
+# EVALUATION CONFIGURATION
+# ============================================================================
+evaluation:
+  # Output directory for evaluation results
+  output_dir: "evaluations"
+
+  # Which plots to generate
+  plots:
+    # Feature reconstruction histograms (input vs output)
+    feature_histograms:
+      enabled: true
+      bins: 100                      # Number of histogram bins
+      alpha: 0.6                     # Transparency for overlapping histograms
+      features: ["eta", "pt", "phi", "d0", "z0", "chiSquared"]  # Which features to plot
+      # X-axis ranges for specific features (optional, null = auto)
+      x_ranges:
+        eta: [-1.5, 1.5]
+        pt: [-2.0, 2.0]
+        phi: [-1.5, 1.5]
+        d0: [-1.5, 1.5]
+        z0: [-1.5, 1.5]
+        chiSquared: [-0.2, 1.5]
+
+    # Leading pT track analysis (highest pT track per event)
+    leading_track:
+      enabled: true
+      bins: 100
+      alpha: 0.6
+      features: ["eta", "pt", "phi", "d0", "z0", "chiSquared"]
+      # X-axis ranges for specific features (optional, null = auto)
+      x_ranges:
+        eta: [-1.5, 1.5]
+        pt: [-2.0, 2.0]
+        phi: [-1.5, 1.5]
+        d0: [-1.5, 1.5]
+        z0: [-1.5, 1.5]
+        chiSquared: [-0.2, 1.5]
+
+    # Sub-leading pT track analysis (2nd highest pT track per event)
+    subleading_track:
+      enabled: true
+      bins: 100
+      alpha: 0.6
+      features: ["eta", "pt", "phi", "d0", "z0", "chiSquared"]
+      # X-axis ranges for specific features (optional, null = auto)
+      x_ranges:
+        eta: [-1.5, 1.5]
+        pt: [-2.0, 2.0]
+        phi: [-1.5, 1.5]
+        d0: [-1.5, 1.5]
+        z0: [-1.5, 1.5]
+        chiSquared: [-0.2, 1.5]
+
+    # Event-level features (computed from all tracks in each event)
+    event_features:
+      enabled: true
+      bins: 100
+      alpha: 0.6
+      # X-axis ranges for event-level features (optional, null = auto)
+      x_ranges:
+        vector_sum_pt: null    # Auto range
+        scalar_sum_pt: null    # Auto range
+        scalar_sum_p: null     # Auto range
+
+  # Metrics to compute
+  metrics:
+    - "test_loss"                    # Overall test loss
+    - "per_feature_mse"              # MSE for each feature
+    - "per_feature_mae"              # MAE for each feature

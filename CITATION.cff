@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "NEXUS: A Foundation Model for ATLAS Open Data"
+authors:
+  - name: "NEXUS authors"
+version: 0.1.0
+date-released: 2026-01-01
+license: MIT
+repository-code: "https://github.com/<org>/NEXUS_v1"

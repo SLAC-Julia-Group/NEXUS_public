@@ -1,0 +1,79 @@
+# AD Signal Data Configuration — zprime_bb
+# DSID: 301928  (Z'→bb (SSM, M=3000))
+# Preprocessing MUST match the background QCD config (sm_mc_QCD.yaml)
+#
+# Physical parameters (from atlasopenmagic 2024r-pp catalog):
+#   xs = 0.007024 pb,  kFactor = 1.0,  genFiltEff = 1.0
+#   nEvents = 10000
+#
+# Usage:
+#   python scripts/prepare_data.py --config configs/data_prep/ad_data/ad_signal_zprime_bb.yaml
+#   → Output: processed_data/ad/signal_zprime_bb/  (train/val/test splits with w_ss)
+
+name: ad_signal_zprime_bb
+
+data:
+  data_path: "atlas_data"
+
+  # SM MC mode: uses atlasopenmagic API for HTTPS download + physics weights
+  sm_mc_dsids: ["301928"]
+  sm_mc_release: "2024r-pp"
+  sm_mc_skim: ""
+
+  # No limits — use all available events (small signal samples: 10000 events)
+  catalog_limit: null
+  events_per_dsid_limit: null
+  event_limit: null
+
+  # Empty (not using open data run numbers or signal_keys)
+  run_numbers: []
+  signal_keys: []
+
+  # === Track configuration — MUST match sm_mc_QCD.yaml exactly ===
+  track_features: ["eta", "pt", "phi", "d0", "z0", "chiSquared"]
+  track_cuts:
+    - {feature: "d0", min: -10.0, max: 10.0}
+
+  max_tracks: 30
+  sort_by: "pt"
+
+  model_input_features: ["eta", "pt", "phi", "d0", "z0", "chiSquared"]
+
+  track_preprocessing:
+    eta: {method: "scale", divisor: 2.5}
+    pt: {method: "log", add: 0.001, scale: 0.2, divisor: 5.0}
+    phi: {method: "scale", divisor: 3.0}
+    d0: {method: "scale", divisor: 10.0}
+    z0: {method: "scale", divisor: 200.0}
+    chiSquared: {method: "scale", divisor: 300.0}
+
+  # Other objects (disabled)
+  jet_features: []
+  max_jets: 10
+  electron_features: []
+  max_electrons: 5
+
+  # Data splits — same seed as QCD for consistent test split definition
+  train_fraction: 0.7
+  val_fraction: 0.15
+  test_fraction: 0.15
+  random_seed: 42
+  shuffle: false  # SM MC mode: per-DSID splitting, no shuffle
+
+  output_dir: "processed_data/ad/signal_zprime_bb"
+
+# Minimal model config (not needed for data preparation)
+model:
+  type: "autoencoder"
+  encoder_layers: [128, 64]
+  latent_dim: 32
+  decoder_layers: [64, 128]
+  activation: "relu"
+  dropout: 0.1
+  batch_norm: false
+  loss: "mse"
+
+training:
+  batch_size: 128
+  epochs: 10
+  learning_rate: 0.001

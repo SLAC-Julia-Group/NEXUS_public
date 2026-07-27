@@ -1,0 +1,62 @@
+[project]
+name = "nexus-v1"
+version = "0.1.0"
+description = "NEXUS: a self-supervised foundation model for ATLAS Open Data tracks, with transfer-learning downstream tasks"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+
+authors = [
+    { name="NEXUS authors" },
+]
+
+dependencies = [
+    "tensorflow>=2.13.0,<2.14.0",
+    "numpy>=1.21.0,<2.0.0", 
+    "scikit-learn>=1.1.0",
+    "uproot>=5.6.0",
+    "awkward>=2.0.0",
+    "h5py>=3.7.0",
+    "pyyaml>=6.0",
+    "matplotlib>=3.5.0",
+    "seaborn>=0.11.0",
+    "scipy>=1.7.0",
+    "tqdm>=4.67.1",
+    "requests>=2.32.3",
+    "atlasopenmagic>=0.1.0",  # SM MC metadata and URL resolution
+    "fsspec-xrootd>=0.5.1",
+    "umap-learn>=0.5.4",  # UMAP dimensionality reduction (>=0.5.4 requires numba>=0.57 which dropped pkg_resources dependency)
+    "bokeh>=3.0.0",  # Interactive visualization
+]
+
+[project.urls]
+"Homepage" = "https://github.com/<org>/NEXUS_v1"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src"]
+
+[tool.ruff]
+line-length = 100
+exclude = [".venv", "atlas_data", "processed_data", "plots", "checkpoints"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP"]
+ignore = ["E501"]  # Ignore line length
+
+dummy-variable-rgx = "^(_+|(_+[a-zA-Z0-9_]*[a-zA-Z0-9]+?))$"
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "auto"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.5",
+    "ruff>=0.11.6",
+    "pytest-cov>=6.1.1",
+]

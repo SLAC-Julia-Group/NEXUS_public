@@ -1,0 +1,112 @@
+# Downstream Task: Flood Count Regression (fs — scratch, fine-tune encoder)
+# Predicts: number of flooding days in the 14-day forecast window (target: 0–14)
+
+name: downstream_flood_count_regression_fs
+
+# ============================================================================
+# PRETRAINED MODEL CONFIGURATION
+# ============================================================================
+pretrained:
+  model_path: "pretrained_backbones/3.3M_unsym_backbone_20M_training_events/training/best_model.keras"
+  config_path: "pretrained_backbones/3.3M_unsym_backbone_20M_training_events/config.yaml"
+  reinitialize_weights: true    # fs: reinitialized weights (architecture only)
+
+# ============================================================================
+# DOWNSTREAM DATA CONFIGURATION
+# ============================================================================
+data:
+  train_data_fraction: 1.0
+
+  sampling_mode:
+    train: 'random'
+    val: 'sequential'
+    test: 'sequential'
+
+  datasets:
+    - name: 'No Flood (0-6 days)'
+      data_dir: 'flooding_challenge/processed_data/flooding_by_label/no_flood'
+      target_key: 'labels_count'
+      event_sampling:
+        train: 128527
+        val: null
+        test: null
+
+    - name: 'Flood (7-14 days)'
+      data_dir: 'flooding_challenge/processed_data/flooding_by_label/flood'
+      target_key: 'labels_count'
+      event_sampling:
+        train: 128527
+        val: null
+        test: null
+      allow_oversampling:
+        train: true
+        val: false
+        test: false
+
+  # Balance classes (subsample to equal class sizes)
+  balance_classes:
+    train: false 
+    val: true
+    test: true
+
+  random_seed: 42
+
+# ============================================================================
+# REGRESSION MODEL CONFIGURATION
+# ============================================================================
+model:
+  type: "regression"
+  regression_mode: "binned"
+  target_key: "labels_count"
+  # Bins: count distribution discretized; y_prob = 1 - P(bin=0) = P(≥1 flood day)
+  bin_edges: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+  loss: "focal"        # "ce" (categorical cross-entropy) or "focal" (focal loss)
+  focal_gamma: 15.0     # focusing parameter γ; only used when loss="focal" (γ=0 → CE)
+
+  freeze_encoder: false         # fs: fine-tune reinitialized encoder
+
+  head:
+    hidden_layers: null
+    activation: "relu"
+    dropout: 0.0
+    batch_norm: false
+    output_activation: null      # logits output — softmax applied in inference
+
+# ============================================================================
+# TRAINING CONFIGURATION
+# ============================================================================
+training:
+  batch_size: 30720
+  epochs: 1000
+  random_seed: 42
+
+  head_learning_rate: 0.001
+  encoder_learning_rate: 0.001
+
+  head_weight_decay: 0.0
+  encoder_weight_decay: 0.0
+
+  lr_scheduler: "constant"
+  lr_reduction_factor: 0.5
+  lr_patience: 20
+  lr_min: 1.0e-7
+
+  early_stopping: true
+  patience: 30
+
+  checkpoint_dir: "runs"
+  save_every: 20
+  keep_last_n: 3
+  log_every: 50
+  device: "cuda"
+  num_workers: 4
+
+# ============================================================================
+# EVALUATION CONFIGURATION
+# ============================================================================
+evaluation:
+  output_dir: "evaluations"
+  plots:
+    scatter: true
+    residuals: true
+    distributions: true

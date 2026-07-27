@@ -1,0 +1,76 @@
+name: ZZ_invinv_met
+
+data:
+  data_path: "atlas_data"
+
+  # SM MC Configuration — ZZ → invisible+invisible (high-MET signature)
+  sm_mc_dsids: ["700605"]
+  sm_mc_release: "2024r-pp"
+  sm_mc_skim: ""
+
+  catalog_limit: 10           
+  events_per_dsid_limit: 300000      # No per-DSID event limit
+  event_limit: null                # No global limit
+
+  run_numbers: []
+  signal_keys: []
+
+  # Track processing (must match foundation model preprocessing exactly)
+  track_features: ["eta", "pt", "phi", "d0", "z0", "chiSquared"]
+  track_cuts:
+    - {feature: "d0", min: -10.0, max: 10.0}
+
+  max_tracks: 30
+  sort_by: "pt"
+
+  model_input_features: ["eta", "pt", "phi", "d0", "z0", "chiSquared"]
+
+  track_preprocessing:
+    eta: {method: "scale", divisor: 2.5}
+    pt: {method: "log", add: 0.001, scale: 0.2, divisor: 5.0}
+    phi: {method: "scale", divisor: 3.0}
+    d0: {method: "scale", divisor: 10.0}
+    z0: {method: "scale", divisor: 200.0}
+    chiSquared: {method: "scale", divisor: 300.0}
+
+  jet_features: []
+  max_jets: 10
+  electron_features: []
+  max_electrons: 5
+
+  # =========================================================================
+  # Regression target: Truth MET
+  # =========================================================================
+  regression_targets:
+    - name: "truth_met"
+      source: "truth_met"
+      mpx_branch: "MET_TruthAuxDyn.mpx"
+      mpy_branch: "MET_TruthAuxDyn.mpy"
+      preprocessing:
+        method: "log"
+        params: {add: 1.0, scale: 50.0, divisor: 3.0}
+
+  # Data splits
+  train_fraction: 0.7
+  val_fraction: 0.15
+  test_fraction: 0.15
+  random_seed: 42
+  shuffle: false
+
+  output_dir: "processed_data/met_regression/ZZ_invinv"
+
+# Minimal model config (not used for data prep)
+model:
+  type: "autoencoder"
+  encoder_layers: [128, 64]
+  latent_dim: 32
+  decoder_layers: [64, 128]
+  activation: "relu"
+  dropout: 0.1
+  batch_norm: false
+  loss: "mse"
+
+training:
+  batch_size: 128
+  epochs: 10
+  learning_rate: 0.001

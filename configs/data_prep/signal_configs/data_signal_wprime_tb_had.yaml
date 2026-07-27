@@ -1,0 +1,93 @@
+# Signal data preparation config TEMPLATE
+# Copy this file and modify for each signal type:
+#   - data_signal_ttH.yaml
+#   - data_signal_WH.yaml
+#   - data_signal_ZH.yaml
+#   - etc.
+
+name: signal_wprime_tb_had  # CHANGE THIS: signal_ttH, signal_WH, etc.
+
+# ============================================================================
+# DATA CONFIGURATION
+# ============================================================================
+data:
+  data_path: "atlas_data"
+
+  # Run selection (if applicable for signal MC)
+  run_numbers: []  # Signals typically don't use run numbers
+
+  # Signal samples - CHANGE THIS for each signal type
+  signal_keys: ["wprime_tb_had"]  # Example: ["ttH125_gamgam"], ["WH125_gamgam"], etc.
+
+  # Download limits
+  catalog_limit: 30
+  event_limit: null
+
+  # ========== Track Configuration (MUST MATCH BACKGROUND) ==========
+  track_features: ["eta", "pt", "phi", "d0", "z0", "chiSquared"]
+
+  track_cuts:
+    - {feature: "d0", min: -10.0, max: 10.0}
+
+  max_tracks: 30
+  sort_by: "pt"
+
+  model_input_features: ["eta", "pt", "phi", "d0", "z0", "chiSquared"]
+
+  # Track preprocessing (MUST MATCH BACKGROUND)
+  track_preprocessing:
+    eta: {method: "scale", divisor: 2.5}
+    pt: {method: "log", add: 0.001, scale: 0.2, divisor: 5.0}
+    phi: {method: "scale", divisor: 3.0}
+    d0: {method: "scale", divisor: 10.0}
+    z0: {method: "scale", divisor: 200.0}
+    chiSquared: {method: "scale", divisor: 300.0}
+
+  # ========== Jet/Electron Configuration (disabled) ==========
+  jet_features: []
+  jet_cuts: []
+  max_jets: 0
+  jet_preprocessing: {}
+
+  electron_features: []
+  electron_cuts: []
+  max_electrons: 0
+  electron_preprocessing: {}
+
+  # ========== Padding Configuration ==========
+  padding_value: 0.0
+
+  # ========== Normalization ==========
+  apply_normalization: false
+
+  # ========== Data Splits ==========
+  train_fraction: 0.7
+  val_fraction: 0.15
+  test_fraction: 0.15
+  shuffle: true
+  random_seed: 42
+
+  # ========== Output - CHANGE THIS for each signal ==========
+  output_dir: "processed_data/signal_wprime_tb_had"  # Example: processed_data/signal_ttH
+
+# ============================================================================
+# MODEL CONFIGURATION (not used in data preparation, but required by config)
+# ============================================================================
+model:
+  type: "autoencoder"
+  encoder_layers: [320, 256, 160, 128, 96]
+  latent_dim: 64
+  decoder_layers: [96, 128, 160, 256, 320]
+  activation: "gelu"
+  dropout: [0.0, 0.05, 0.05, 0.1, 0.1]
+  batch_norm: false
+  loss: "huber"
+
+# ============================================================================
+# TRAINING CONFIGURATION (not used in data preparation)
+# ============================================================================
+training:
+  batch_size: 512
+  epochs: 100
+  learning_rate: 0.0001
+  device: "cuda"

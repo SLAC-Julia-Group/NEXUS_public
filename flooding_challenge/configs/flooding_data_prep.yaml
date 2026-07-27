@@ -1,0 +1,71 @@
+name: flooding_data_prep
+
+data:
+  # Compatibility fields for Config class (not used for flooding data)
+  run_numbers: []
+  signal_keys: []
+
+  # Raw data paths
+  data_path: 'data/flooding/iHARP-ML-Challenge-2/'  # edit to point at your local flooding challenge data
+  mat_file: 'NEUSTG_19502020_12stations.mat'
+  threshold_file: 'Seed_Coastal_Stations_Thresholds.mat'
+  seed_intervals_file: 'Seed_Historical_Time_Intervals.txt'
+
+  # Output directory
+  output_dir: 'flooding_challenge/processed_data'
+
+  # Global default random seed
+  random_seed: 42
+
+  # Windowing parameters
+  history_days: 7          # 168 hours
+  forecast_days: 14        # 336 hours
+  step_size_hours: 24      # 1 day between windows
+
+  # Segmentation parameters (configurable for tidal cycle alignment)
+  # 14 segments: 168h ÷ 14 = 12h/segment ≈ 1 semidiurnal tidal cycle (recommended)
+  # 30 segments: 168h ÷ 30 = 5.6h/segment ≈ 0.45 tidal cycle (GW compatibility)
+  n_segments: 30           # Number of segments (default: 14 for tidal alignment)
+
+  # Label generation
+  min_exceedance_days: 1   # >= 7 days with flooding → label_binary=1
+
+  # Stratified temporal split (training stations only)
+  # Split into temporal blocks to ensure time-uniform distribution
+  n_temporal_blocks: 100   # Divide data into 100 blocks (~7 months each)
+  train_fraction: 0.70     # 70% of each block → train
+  val_fraction: 0.15       # 15% of each block → val
+  test_fraction: 0.15      # 15% of each block → test
+
+  # Station organization
+  stations:
+    training: ["Annapolis", "Atlantic_City", "Charleston", "Washington",
+               "Wilmington", "Eastport", "Portland", "Sewells_Point", "Sandy_Hook"]
+    testing: ["Lewes", "Fernandina_Beach", "The_Battery"]
+
+# Feature definitions (EXACT same as GW_challenge)
+flooding_features: ["energy_centroid", "std", "time_centroid", "tail_asymmetry", "dt", "kurtosis_shifted"]
+feature_order: ["energy_centroid", "std", "time_centroid", "tail_asymmetry", "dt", "kurtosis_shifted"]
+
+# Preprocessing configuration (initial values, tune after stats analysis)
+# Note: dt is station longitude (static), others computed per segment
+flooding_preprocessing:
+  energy_centroid:
+    method: "scale"
+    divisor: 0.35         # Initial guess (same as GW), tune after stats
+  std:
+    method: "log"
+    add: 0.001
+    scale: 0.5
+    divisor: 2.0
+  time_centroid:
+    method: "scale"
+    divisor: 3.14159      # Range [-π, π]
+  tail_asymmetry:
+    method: "scale"
+    divisor: 1.0
+  dt:
+    method: "none"        # Already normalized to [-1, 1] (station longitude)
+  kurtosis_shifted:
+    method: "scale"
+    divisor: 2.0

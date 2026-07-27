@@ -1,0 +1,135 @@
+name: downstream_regression
+
+# ============================================================
+# Pretrained encoder (same as classification)
+# ============================================================
+pretrained:
+  model_path: "pretrained_backbones/3.3M_unsym_backbone/training/best_model.keras"
+  config_path: "pretrained_backbones/3.3M_unsym_backbone/config.yaml"
+  reinitialize_weights: false
+
+# ============================================================
+# Data  (processed_data/ must contain targets_{target_key})
+# ============================================================
+data:
+  datasets:
+    - name: "sm_mc_background"
+      data_dir: "processed_data/sm_mc/background"
+      target_key: "scalar_sum_pt"   # loads targets_scalar_sum_pt from .npz
+      fraction: 1.0                 # use all events
+
+      # Optional: DSID-level sampling (same syntax as classification)
+      # dsid_sampling:
+      #   train:
+      #     '700338': 50000
+      #   val: null
+      #   test: null
+
+      # Optional: negative-weight filtering
+      filter_negative_weights:
+        train: true
+        val: true
+        test: false
+
+  random_seed: 42
+
+# ============================================================
+# Model
+# ============================================================
+model:
+  type: "regression"
+
+  # --- Regression mode ---
+  # "unbinned": predict a single continuous value (MSE / MAE / Huber loss)
+  # "binned"  : predict a prob. distribution over user-defined bins (cross-entropy)
+  regression_mode: "unbinned"
+
+  # Key that identifies the stored target in the NPZ.
+  # The NPZ must contain array  targets_{target_key}.
+  target_key: "scalar_sum_pt"
+
+  # Loss function for unbinned mode: "mse" | "mae" | "huber"
+  # (Binned mode always uses categorical cross-entropy — set regression_mode: "binned")
+  loss: "mse"
+
+  # Bin edges for binned mode (N+1 values → N bins).
+  # Only used when regression_mode: "binned".
+  # bin_edges: [0, 10, 20, 50, 100, 200, 500]
+
+  freeze_encoder: true   # true = linear probe, false = fine-tuning
+
+  head:
+    hidden_layers: [128, 64]  # null = linear probe (single Dense layer)
+    activation: "relu"
+    dropout: 0.0
+    batch_norm: false
+
+# ============================================================
+# Training
+# ============================================================
+training:
+  batch_size: 4096
+  epochs: 500
+  random_seed: 42
+
+  head_learning_rate: 0.001
+  encoder_learning_rate: 0.0001   # only used when freeze_encoder: false
+
+  lr_scheduler: "reduce_on_plateau"
+  lr_reduction_factor: 0.5
+  lr_patience: 10
+  lr_min: 1.0e-7
+
+  early_stopping: true
+  patience: 30
+
+# ============================================================
+# Evaluation
+# ============================================================
+evaluation:
+  output_dir: "evaluations"
+  plots:
+    scatter: true
+    residuals: true
+    distributions: true
+
+
+# ============================================================
+# Notes
+# ============================================================
+#
+# 1. Data preparation
+#    The regression target must be computed / extracted in prepare_data.py.
+#    Add to your foundation/data config:
+#
+#    data:
+#      regression_targets:
+#        # Option A: compute from tracks (supported: scalar_sum_pt, vector_sum_pt,
+#        #           scalar_sum_p, n_tracks)
+#        - name: "scalar_sum_pt"
+#          source: "computed"
+#          computed_feature: "scalar_sum_pt"
+#          preprocessing:           # optional
+#            method: "log"
+#            params: {add: 1.0, scale: 50.0}
+#
+#        # Option B: read directly from ROOT branch
+#        - name: "MET"
+#          source: "branch"
+#          branch: "MET_Core_AnalysisMETAuxDyn.mpx"  # exact branch name
+#          preprocessing:           # optional
+#            method: "log"
+#            params: {add: 1.0, scale: 50.0}
+#
+#    Then run: python scripts/prepare_data.py --config <your_data_config.yaml>
+#
+# 2. Binned regression example
+#    model:
+#      type: "regression"
+#      regression_mode: "binned"
+#      target_key: "scalar_sum_pt"
+#      bin_edges: [0, 5, 10, 20, 40, 80, 150, 300]
+#
+# 3. Fine-tuning
+#    Set freeze_encoder: false and add encoder_learning_rate (typically 10x smaller
+#    than head_learning_rate).

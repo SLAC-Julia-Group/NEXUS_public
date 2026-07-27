@@ -1,0 +1,246 @@
+# Downstream Task: Multi-class Signal/Background Classification
+# Uses pretrained foundation model encoder + classification head
+
+# name: downstream_classification
+name: downstream_classification_it
+# ============================================================================
+# PRETRAINED MODEL CONFIGURATION
+# ============================================================================
+pretrained:
+  # Path to pretrained autoencoder weights
+  # model_path: "runs/hypersearch/stage2_mixed/deep_encoder2_lat128_dropprogressive_seed42/training/best_model.keras"
+  model_path: "pretrained_backbones/3.3M_unsym_backbone_20M_training_events/training/best_model.keras"
+
+  # Path to pretrained model's config (to reconstruct encoder architecture)
+  # config_path: "runs/hypersearch/stage2_mixed/deep_encoder2_lat128_dropprogressive_seed42/config.yaml"
+  config_path: "pretrained_backbones/3.3M_unsym_backbone_20M_training_events/config.yaml"
+
+  # Weight handling
+  reinitialize_weights: true  # If true, reinitialize encoder weights (architecture only)
+
+# ============================================================================
+# DOWNSTREAM DATA CONFIGURATION
+# ============================================================================
+data:
+  # Train Data Fraction (Global Scale, modified by fraction_scan/run.py)
+  # Scales every dataset's train sampling fraction. Default 1.0 = use full data.
+  train_data_fraction: 1.0
+
+  # ========== Multi-Dataset Mode (RECOMMENDED) ==========
+  # Load from multiple preprocessed data directories with automatic label generation
+  # Each dataset must have been prepared separately using prepare_data.py
+  #
+  # ========== Flexible Data Sampling ==========
+  # Three sampling formats supported (see examples below):
+  #
+  # Format 1 - Simple (backward compatible):
+  #   fraction: 1.0  # Applied to all splits (train/val/test)
+  #
+  # Format 2 - Per-split fractions:
+  #   sampling:
+  #     train: {fraction: 0.5}
+  #     val: {fraction: 1.0}
+  #     test: {fraction: 1.0}
+  #
+  # Format 3 - Full per-split control (most flexible):
+  #   sampling:
+  #     train: {offset: 0.0, limit: 0.1, fraction: 0.5}  # First 10%, use 50%
+  #     val: {offset: 0.1, limit: 0.05, fraction: 1.0}   # 10%-15%, use all
+  #     test: {offset: 0.15, limit: 0.05, fraction: 1.0} # 15%-20%, use all
+  #
+  # Parameters:
+  #   - offset: Starting position as fraction (e.g., 0.1 = start at 10%)
+  #   - limit: Size of range as fraction (e.g., 0.1 = select 10% of data)
+  #   - fraction: Random sample from range (e.g., 0.5 = use 50%)
+  #
+  datasets:
+    # ---- Class 0: Background (7.3M train available) ----
+    - name: 'background'
+      data_dir: 'processed_data/background'
+      event_sampling:
+        train: 20000      # Scaled by train_data_fraction during scans
+        val: 1400         # Smallest signal val: signal_wprime_qq=1494; using 1400 with safety margin
+        test: 1400        # Same cap as val → balanced per-class metrics (smallest signal test=1495)
+      allow_oversampling: {train: false, val: false, test: false}  # 7.3M avail, oversampling unreachable
+      class_id: 0
+
+    # ---- Class 1: Z' → tt (21K train available) ----
+    - name: 'signal_zprime_tt'
+      data_dir: 'processed_data/signal_zprime_tt'
+      event_sampling:       {train: 20000, val: 1400, test: 1400}
+      allow_oversampling:   {train: true,  val: false, test: false}
+      class_id: 1
+
+    # ---- Class 2: Z' → τ τ (28K train available) ----
+    - name: 'signal_zprime_tautau'
+      data_dir: 'processed_data/signal_zprime_tautau'
+      event_sampling:       {train: 20000, val: 1400, test: 1400}
+      allow_oversampling:   {train: true,  val: false, test: false}
+      class_id: 2
+
+    # ---- Class 3: W' → tb (hadronic) (21K train available) ----
+    - name: 'signal_wprime_tb_had'
+      data_dir: 'processed_data/signal_wprime_tb_had'
+      event_sampling:       {train: 20000, val: 1400, test: 1400}
+      allow_oversampling:   {train: true,  val: false, test: false}
+      class_id: 3
+
+    # ---- Class 4: Leptoquark (20K train available) ----
+    - name: 'signal_leptoquark'
+      data_dir: 'processed_data/signal_leptoquark'
+      event_sampling:       {train: 20000, val: 1400, test: 1400}
+      allow_oversampling:   {train: true,  val: false, test: false}
+      class_id: 4
+
+    # ---- Class 5: W' → tb (leptonic) (21K train available) ----
+    - name: 'signal_wprime_tb_lep'
+      data_dir: 'processed_data/signal_wprime_tb_lep'
+      event_sampling:       {train: 20000, val: 1400, test: 1400}
+      allow_oversampling:   {train: true,  val: false, test: false}
+      class_id: 5
+
+    # ---- Class 6: W' → qq (7K train available → ~3× oversample) ----
+    - name: 'signal_wprime_qq'
+      data_dir: 'processed_data/signal_wprime_qq'
+      event_sampling:       {train: 20000, val: 1400, test: 1400}
+      allow_oversampling:   {train: true,  val: false, test: false}
+      class_id: 6
+
+    # ---- Class 7: Z' → bb (7K train available → ~3× oversample) ----
+    - name: 'signal_zprime_bb'
+      data_dir: 'processed_data/signal_zprime_bb'
+      event_sampling:       {train: 20000, val: 1400, test: 1400}
+      allow_oversampling:   {train: true,  val: false, test: false}
+      class_id: 7
+
+    # ---- Class 8: Z' → ee (14K train available → ~1.4× oversample) ----
+    - name: 'signal_zprime_ee'
+      data_dir: 'processed_data/signal_zprime_ee'
+      event_sampling:       {train: 20000, val: 1400, test: 1400}
+      allow_oversampling:   {train: true,  val: false, test: false}
+      class_id: 8
+
+  # Sampling mode (per-split). Applies to event_sampling above:
+  # - train='random'      → random subsample (with replacement if requested > available)
+  # - val/test='sequential' → take the first N events (deterministic / reproducible)
+  sampling_mode:
+    train: 'random'
+    val:   'sequential'
+    test:  'sequential'
+
+  # Balance classes OFF — event_sampling above already enforces exact counts
+  balance_classes:
+    train: false
+    val: false
+    test: false
+
+  # Random seed for data selection and shuffle
+  # NOTE: Distinct from training.random_seed (which controls weight init / dropout)
+  random_seed: 42
+
+# ============================================================================
+# CLASSIFICATION MODEL CONFIGURATION
+# ============================================================================
+model:
+  type: "classification"
+
+  # Number of classes
+  num_classes: 9  # 1 background + 8 signal types
+
+  # Loss function (categorical_crossentropy is standard for multi-class classification)
+  loss: "categorical_crossentropy"  # Options: categorical_crossentropy, focal_loss (future)
+
+  # Encoder configuration
+  freeze_encoder: true  # true = linear probe, false = fine-tuning
+
+  # Classification head architecture
+  head:
+    # Hidden layers: null or [] = linear probe (single Dense layer)
+    # List of integers = MLP head with hidden layers
+    # NOTE: Output layer neurons = num_classes (auto-determined)
+    #
+    # Linear probe (default): latent_dim → num_classes
+    hidden_layers: null
+    #
+    # MLP examples:
+    # hidden_layers: [128]          → latent_dim → 128 → num_classes
+    # hidden_layers: [128, 64]      → latent_dim → 128 → 64 → num_classes
+    # hidden_layers: [256, 128, 64] → latent_dim → 256 → 128 → 64 → num_classes
+
+    # Activation for hidden layers (only used if hidden_layers != null)
+    activation: "relu"
+
+    # Dropout rate for hidden layers (only used if hidden_layers != null)
+    dropout: 0.0
+
+    # Batch normalization in head (only used if hidden_layers != null)
+    batch_norm: false
+
+# ============================================================================
+# TRAINING CONFIGURATION
+# ============================================================================
+training:
+  batch_size: 3072      # Match foundation model batch size
+  # batch_size: 9216      # Match foundation model batch size
+  epochs: 1000           # Match foundation model epochs
+
+  # Random seed for model training (controls weight initialization, dropout, etc.)
+  # NOTE: This is DIFFERENT from data.random_seed (which controls data selection)
+  random_seed: 42
+
+  # Learning rates
+  # If freeze_encoder=true, only head_learning_rate is used
+  # If freeze_encoder=false, both are used (typically encoder_lr = 0.1 × head_lr)
+  head_learning_rate: 0.001        # LR for classification head (typical: 1e-3 to 1e-2)
+  encoder_learning_rate: 0.008     # LR for encoder fine-tuning (unused when freeze_encoder=true)
+
+  # Weight decay (L2 regularization). 0.0 disables. Modifiable by scan scripts.
+  head_weight_decay: 0.0
+  encoder_weight_decay: 0.0
+
+  # Learning rate scheduler
+  lr_scheduler: "constant"  # Options: "constant", "reduce_on_plateau"
+  lr_reduction_factor: 0.5           # Reduce LR by this factor when validation loss plateaus
+  lr_patience: 30                    # Wait this many epochs before reducing LR
+  lr_min: 1e-7                       # Minimum learning rate
+
+  # Early stopping
+  early_stopping: true
+  patience: 30                       # Stop if no improvement for this many epochs
+
+  # Checkpointing
+  checkpoint_dir: "runs"
+  save_every: 20
+  keep_last_n: 3
+
+  # Logging
+  log_every: 50
+
+  # Device
+  device: "cuda"
+  num_workers: 4
+
+# ============================================================================
+# EVALUATION CONFIGURATION
+# ============================================================================
+evaluation:
+  output_dir: "evaluations"
+
+  # Class names for plots and reports
+  class_names:
+    - "Background"
+    - "Z' → tt"
+    - "Z' → ττ"
+    - "W' → tb (had)"
+    - "Leptoquark"
+    - "W' → tb (lep)"
+    - "W' → qq"
+    - "Z' → bb"
+    - "Z' → ee"
+
+  # Plot configuration
+  plots:
+    roc_curves:
+      enabled: true
+    confusion_matrix:
+      enabled: true

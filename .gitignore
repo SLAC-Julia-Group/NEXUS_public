@@ -1,0 +1,69 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+dist/
+build/
+
+# Virtual environment
+.venv/
+venv/
+ENV/
+env/
+
+# uv
+uv.lock
+
+# Data
+atlas_data/*
+!atlas_data/atlas_index.json
+processed_data/
+*.npz
+*.root
+*.json.gz
+
+# Outputs
+checkpoints/
+logs/
+results/
+runs/
+
+# Generated hyperparameter-search configs
+configs/hypersearch/
+configs/downstream_search/
+
+# IDE / agent
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Jupyter
+.ipynb_checkpoints/
+*.ipynb
+
+# Temporary
+*.tmp
+*.bak
+*.log
+
+# GW Challenges
+GW_challenge/.ipynb_checkpoints
+GW_challenge/plots
+GW_challenge/processed_data
+GW_challenge/results
+
+# Personal notes (not for version control)
+notes/
+
+# Generated figures (but keep committed branding/logo assets)
+figures/*
+!figures/nexus-v1-logo.svg

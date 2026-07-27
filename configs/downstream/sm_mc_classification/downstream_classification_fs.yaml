@@ -1,0 +1,700 @@
+# Downstream Task: Multi-class Signal Classification
+#
+# ============================================================================
+# SM MC WEIGHTS SUPPORT
+# ============================================================================
+# This config automatically handles SM MC event weights for physics-correct evaluation:
+#
+# - Auto-detection: If datasets contain sm_mc_metadata.json, weights are loaded for test split
+# - Weight formula: w = event_weight / sum_weights_in_split × cross_section × kFactor × genFiltEff
+# ============================================================================
+
+name: downstream_sm_mc_classification_fs
+# ============================================================================
+# PRETRAINED MODEL CONFIGURATION
+# ============================================================================
+pretrained:
+  # Path to pretrained autoencoder weights
+  # model_path: "runs/hypersearch/stage2_mixed/deep_encoder2_lat128_dropprogressive_seed42/training/best_model.keras"
+  model_path: "pretrained_backbones/3.3M_unsym_backbone_20M_training_events/training/best_model.keras"
+
+  # Path to pretrained model's config (to reconstruct encoder architecture)
+  # config_path: "runs/hypersearch/stage2_mixed/deep_encoder2_lat128_dropprogressive_seed42/config.yaml"
+  config_path: "pretrained_backbones/3.3M_unsym_backbone_20M_training_events/config.yaml"
+
+  # Weight handling
+  reinitialize_weights: true  # If true, reinitialize encoder weights (architecture only)
+
+# ============================================================================
+# DOWNSTREAM DATA CONFIGURATION
+# ============================================================================
+data:
+  # ========== Flexible Data Sampling ==========
+  # Three sampling formats supported (see examples below):
+  #
+  # Format 1 - Simple (backward compatible):
+  #   fraction: 1.0  # Applied to all splits (train/val/test)
+  #
+  # Format 2 - Per-split fractions:
+  #   sampling:
+  #     train: {fraction: 0.5}
+  #     val: {fraction: 1.0}
+  #     test: {fraction: 1.0}
+  #
+  # Format 3 - Full per-split control (most flexible):
+  #   sampling:
+  #     train: {offset: 0.0, limit: 0.1, fraction: 0.5}  # First 10%, use 50%
+  #     val: {offset: 0.1, limit: 0.05, fraction: 1.0}   # 10%-15%, use all
+  #     test: {offset: 0.15, limit: 0.05, fraction: 1.0} # 15%-20%, use all
+  #
+  # Parameters:
+  #   - offset: Starting position as fraction (e.g., 0.1 = start at 10%)
+  #   - limit: Size of range as fraction (e.g., 0.1 = select 10% of data)
+  #   - fraction: Random sample from range (e.g., 0.5 = use 50%)
+  #
+  # ========== Train Data Fraction (Global Scale) ==========
+  # Scale factor for all train DSID sampling counts (default: 1.0)
+  # - 1.0 = use full specified counts (e.g., 16667 events)
+  # - 0.5 = use 50% of specified counts (e.g., 8333 events)
+  # - 0.2 = use 20% of specified counts (e.g., 3333 events)
+  # Applied via floor rounding: int(count * train_data_fraction)
+  # Only affects train split; val/test unchanged
+  train_data_fraction: 1.0
+
+  # DSID sampling mode (per-split control)
+  # - train: 'random' = randomly select events (different each seed), 'sequential' = first N events
+  # - val/test: Typically 'sequential' for reproducibility
+  dsid_sampling_mode:
+    train: "random"
+    val: "sequential"
+    test: "sequential"
+
+  # Allow oversampling (per-split control, default: False)
+  # When True, allows sampling WITH REPLACEMENT if requested events > available
+  # See downstream_classification_fx.yaml for detailed examples and usage notes
+  # Can be set globally here or per-dataset below
+
+  datasets:
+    - name: 'W_lep+jets'
+      data_dir: 'processed_data/sm_mc/W_lep+jets'
+      class_id: 0
+
+      # Negative weight filtering (applied FIRST before any sampling)
+      filter_negative_weights:
+        train: true   # Remove negative weights from training
+        val: true     # Remove negative weights from validation
+        test: false   # Keep all weights in test (for unbiased evaluation)
+      allow_oversampling:
+        train: true
+        val: false
+        test: false
+
+      # DSID-level sampling (per split, applied AFTER negative weight filtering)
+      # train/val: Use specified samples; test: Use all available data (null)
+      dsid_sampling:
+        train:
+          '700338': 16667
+          '700339': 16667
+          '700340': 16667
+          '700341': 16667
+          '700342': 16667
+          '700343': 16667
+        val:
+          '700338': 1667
+          '700339': 1667
+          '700340': 1667
+          '700341': 1667
+          '700342': 1667
+          '700343': 1667
+        test: null  # Use all available test data
+    
+    - name: 'W_had+jets'
+      data_dir: 'processed_data/sm_mc/W_had+jets'
+      class_id: 1
+      filter_negative_weights:
+        train: true
+        val: true
+        test: false
+      allow_oversampling:
+        train: true
+        val: false
+        test: false
+      dsid_sampling:
+        train:
+          '700843': 100000
+        val:
+          '700843': 10000
+        test: null
+
+    - name: 'Z_lep+jets'
+      data_dir: 'processed_data/sm_mc/Z_lep+jets'
+      class_id: 2
+      filter_negative_weights:
+        train: true
+        val: true
+        test: false
+      allow_oversampling:
+        train: true
+        val: false
+        test: false
+      dsid_sampling:
+        train:
+          '700320': 8333
+          '700321': 8333
+          '700322': 8333
+          '700323': 8333
+          '700324': 8333
+          '700325': 8333
+          '700467': 8333
+          '700468': 8333
+          '700469': 8333
+          '700470': 8333
+          '700471': 8333
+          '700472': 8333
+        val:
+          '700320': 833
+          '700321': 833
+          '700322': 833
+          '700323': 833
+          '700324': 833
+          '700325': 833
+          '700467': 833
+          '700468': 833
+          '700469': 833
+          '700470': 833
+          '700471': 833
+          '700472': 833
+        test: null
+    
+    - name: 'Z_had+jets'
+      data_dir: 'processed_data/sm_mc/Z_had+jets'
+      class_id: 3
+      filter_negative_weights:
+        train: true
+        val: true
+        test: false
+      allow_oversampling:
+        train: true
+        val: false
+        test: false
+      dsid_sampling:
+        train:
+          '700849': 50000
+          '700855': 50000
+        val:
+          '700849': 5000
+          '700855': 5000
+        test: null
+
+    - name: 'Z_inv+jets'
+      data_dir: 'processed_data/sm_mc/Z_inv+jets'
+      class_id: 4
+      filter_negative_weights:
+        train: true
+        val: true
+        test: false
+      allow_oversampling:
+        train: true
+        val: false
+        test: false
+      dsid_sampling:
+        train:
+          '700335': 33333
+          '700336': 33333
+          '700337': 33333
+        val:
+          '700335': 3333
+          '700336': 3333
+          '700337': 3333
+        test: null
+
+    - name: 'WW_leplep'
+      data_dir: 'processed_data/sm_mc/WW_leplep'
+      class_id: 5
+      filter_negative_weights:
+        train: true
+        val: true
+        test: false
+      allow_oversampling:
+        train: true
+        val: false
+        test: false
+      dsid_sampling:
+        train:
+          '700589': 22000
+          '700590': 22000
+          '700593': 6000
+          '700594': 6000
+          '700602': 22000
+          '700603': 22000
+        val:
+          '700589': 2200
+          '700590': 2200
+          '700593': 600
+          '700594': 600
+          '700602': 2200
+          '700603': 2200
+        test: null
+
+    - name: 'WW_lephad'
+      data_dir: 'processed_data/sm_mc/WW_lephad'
+      class_id: 6
+      filter_negative_weights:
+        train: true
+        val: true
+        test: false
+      allow_oversampling:
+        train: true
+        val: false
+        test: false
+      dsid_sampling:
+        train:
+          '700488': 100000
+        val:
+          '700488': 10000
+        test: null
+
+    - name: 'WZ_leplep'
+      data_dir: 'processed_data/sm_mc/WZ_leplep'
+      class_id: 7
+      filter_negative_weights:
+        train: true
+        val: true
+        test: false
+      allow_oversampling:
+        train: true
+        val: false
+        test: false
+      dsid_sampling:
+        train:
+          '700588': 27000
+          '700592': 6000
+          '700601': 67000
+        val:
+          '700588': 2700
+          '700592': 600
+          '700601': 6700
+        test: null
+
+    - name: 'WZ_lephad'
+      data_dir: 'processed_data/sm_mc/WZ_lephad'
+      class_id: 8
+      filter_negative_weights:
+        train: true
+        val: true
+        test: false
+      allow_oversampling:
+        train: true
+        val: false
+        test: false
+      dsid_sampling:
+        train:
+          '700489': 50000
+          '700490': 50000
+        val:
+          '700489': 5000
+          '700490': 5000
+        test: null
+
+    - name: 'WZ_lepinv'
+      data_dir: 'processed_data/sm_mc/WZ_lepinv'
+      class_id: 9
+      filter_negative_weights:
+        train: true
+        val: true
+        test: false
+      allow_oversampling:
+        train: true
+        val: false
+        test: false
+      dsid_sampling:
+        train:
+          '700604': 100000
+        val:
+          '700604': 10000
+        test: null
+
+    - name: 'WZ_hadlep'
+      data_dir: 'processed_data/sm_mc/WZ_hadlep'
+      class_id: 10
+      filter_negative_weights:
+        train: true
+        val: true
+        test: false
+      allow_oversampling:
+        train: true
+        val: false
+        test: false
+      dsid_sampling:
+        train:
+          '700492': 100000
+        val:
+          '700492': 10000
+        test: null
+    
+    - name: 'WZ_hadinv'
+      data_dir: 'processed_data/sm_mc/WZ_hadinv'
+      class_id: 11
+      filter_negative_weights:
+        train: true
+        val: true
+        test: false
+      allow_oversampling:
+        train: true
+        val: false
+        test: false
+      dsid_sampling:
+        train:
+          '700491': 100000
+        val:
+          '700491': 10000
+        test: null
+
+    - name: 'ZZ_leplep'
+      data_dir: 'processed_data/sm_mc/ZZ_leplep'
+      class_id: 12
+      filter_negative_weights:
+        train: true
+        val: true
+        test: false
+      allow_oversampling:
+        train: true
+        val: false
+        test: false
+      dsid_sampling:
+        train:
+          '700587': 47000
+          '700591': 6000
+          '700600': 47000
+        val:
+          '700587': 4700
+          '700591': 600
+          '700600': 4700
+        test: null
+
+    - name: 'ZZ_lephad'
+      data_dir: 'processed_data/sm_mc/ZZ_lephad'
+      class_id: 13
+      filter_negative_weights:
+        train: true
+        val: true
+        test: false
+      allow_oversampling:
+        train: true
+        val: false
+        test: false
+      dsid_sampling:
+        train:
+          '700493': 50000
+          '700494': 50000
+        val:
+          '700493': 5000
+          '700494': 5000
+        test: null
+
+    - name: 'ZZ_invinv'
+      data_dir: 'processed_data/sm_mc/ZZ_invinv'
+      class_id: 14
+      filter_negative_weights:
+        train: true
+        val: true
+        test: false
+      allow_oversampling:
+        train: true
+        val: false
+        test: false
+      dsid_sampling:
+        train:
+          '700605': 100000
+        val:
+          '700605': 10000
+        test: null
+
+    - name: 'ZZ_hadinv'
+      data_dir: 'processed_data/sm_mc/ZZ_hadinv'
+      class_id: 15
+      filter_negative_weights:
+        train: true
+        val: true
+        test: false
+      allow_oversampling:
+        train: true
+        val: false
+        test: false
+      dsid_sampling:
+        train:
+          '700495': 50000
+          '700496': 50000
+        val:
+          '700496': 5000
+          '700496': 5000
+        test: null
+
+    - name: 'ttbar_leplep'
+      data_dir: 'processed_data/sm_mc/ttbar_leplep'
+      class_id: 16
+      filter_negative_weights:
+        train: true
+        val: true
+        test: false
+      allow_oversampling:
+        train: true
+        val: false
+        test: false
+      dsid_sampling:
+        train:
+          '411234': 100000
+        val:
+          '411234': 10000
+        test: null
+
+    - name: 'ttbar_lephad'
+      data_dir: 'processed_data/sm_mc/ttbar_lephad'
+      class_id: 17
+      filter_negative_weights:
+        train: true
+        val: true
+        test: false
+      allow_oversampling:
+        train: true
+        val: false
+        test: false
+      dsid_sampling:
+        train:
+          '411233': 100000
+        val:
+          '411233': 10000
+        test: null
+
+    - name: 'ttbar_hadhad'
+      data_dir: 'processed_data/sm_mc/ttbar_hadhad'
+      class_id: 18
+      filter_negative_weights:
+        train: true
+        val: true
+        test: false
+      allow_oversampling:
+        train: true
+        val: false
+        test: false
+      dsid_sampling:
+        train:
+          '411316': 100000
+        val:
+          '411316': 10000
+        test: null
+
+    - name: 'QCD'
+      data_dir: 'processed_data/sm_mc/QCD'
+      class_id: 19
+      filter_negative_weights:
+        train: true
+        val: true
+        test: false
+      allow_oversampling:
+        train: true
+        val: false
+        test: false
+      dsid_sampling:
+        train:
+          '364700': 7692
+          '364701': 7692
+          '364702': 7692
+          '364703': 7692
+          '364704': 7692
+          '364705': 7692
+          '364706': 7692
+          '364707': 7692
+          '364708': 7692
+          '364709': 7692
+          '364710': 7692
+          '364711': 7692
+          '364712': 7692
+        val:
+          '364700': 769
+          '364701': 769
+          '364702': 769
+          '364703': 769
+          '364704': 769
+          '364705': 769
+          '364706': 769
+          '364707': 769
+          '364708': 769
+          '364709': 769
+          '364710': 769
+          '364711': 769
+          '364712': 769
+        test: null
+
+
+
+  # Balance classes (subsample to equal class sizes)
+  # Format 1 - Bool (backward compatible): Only balance train split
+  # balance_classes: true  # Equivalent to {train: true, val: false, test: false}
+
+  # Format 2 - Dict (per-split control): Specify each split independently
+  balance_classes:
+    train: false 
+    val: false 
+    test: false   # Keep test natural distribution (recommended for realistic metrics)
+  
+  # Note: Balancing subsamples all classes to match the smallest class size
+  # Recommendation: Only balance train to learn from balanced data while evaluating on natural distribution
+
+  # Random seed for data selection and shuffle
+  # NOTE: This seed controls WHICH data is selected and shuffle order,
+  #       but does NOT control model weight initialization or dropout
+  random_seed: 42
+
+# ============================================================================
+# CLASSIFICATION MODEL CONFIGURATION
+# ============================================================================
+model:
+  type: "classification"
+
+  # Number of classes
+  num_classes: 20
+
+  # Loss function (categorical_crossentropy is standard for multi-class classification)
+  loss: "categorical_crossentropy"  # Options: categorical_crossentropy, focal_loss (future)
+
+  # Encoder configuration
+  freeze_encoder: false  # true = linear probe, false = fine-tuning
+
+  # Classification head architecture
+  head:
+    # Hidden layers: null or [] = linear probe (single Dense layer)
+    # List of integers = MLP head with hidden layers
+    # NOTE: Output layer neurons = num_classes (auto-determined)
+    #
+    # Linear probe (default): latent_dim → num_classes
+    hidden_layers: null
+    #
+    # MLP examples:
+    # hidden_layers: [128]          → latent_dim → 128 → num_classes
+    # hidden_layers: [128, 64]      → latent_dim → 128 → 64 → num_classes
+    # hidden_layers: [256, 128, 64] → latent_dim → 256 → 128 → 64 → num_classes
+
+    # Activation for hidden layers (only used if hidden_layers != null)
+    activation: "relu"
+
+    # Dropout rate for hidden layers (only used if hidden_layers != null)
+    dropout: 0.0
+
+    # Batch normalization in head (only used if hidden_layers != null)
+    batch_norm: false
+
+# ============================================================================
+# TRAINING CONFIGURATION
+# ============================================================================
+training:
+  batch_size: 30720      # Match foundation model batch size
+  epochs: 1000           # Match foundation model epochs
+
+  # Random seed for model training (controls weight initialization, dropout, etc.)
+  # NOTE: This is DIFFERENT from data.random_seed (which controls data selection)
+  random_seed: 42
+
+  # Learning rates
+  # If freeze_encoder=true, only head_learning_rate is used
+  # If freeze_encoder=false, both are used (typically encoder_lr = 0.1 × head_lr)
+  head_learning_rate: 0.001        # LR for classification head (typical: 1e-3 to 1e-2)
+  encoder_learning_rate: 0.001    # LR for encoder fine-tuning (typical: 1e-4 to 1e-3)
+
+  # Weight decay (L2 regularization)
+  # Set to 0.0 to disable weight decay (default behavior)
+  # Typical values: 1e-5, 1e-4, 1e-3, 1e-2
+  # encoder_weight_decay defaults to 10% of head_weight_decay if not specified
+  head_weight_decay: 0.0           # Weight decay for classification head
+  encoder_weight_decay: 0.0        # Weight decay for encoder (only used if freeze_encoder=false)
+
+  # Learning rate scheduler
+  lr_scheduler: "constant"  # Options: "constant", "reduce_on_plateau"
+  lr_reduction_factor: 0.5           # Reduce LR by this factor when validation loss plateaus
+  lr_patience: 20                    # Wait this many epochs before reducing LR
+  lr_min: 1e-7                       # Minimum learning rate
+
+  # Early stopping
+  early_stopping: true
+  patience: 30                       # Stop if no improvement for this many epochs
+
+  # Checkpointing
+  checkpoint_dir: "runs"
+  save_every: 20
+  keep_last_n: 3
+
+  # Logging
+  log_every: 50
+
+  # Device
+  device: "cuda"
+  num_workers: 4
+
+# ============================================================================
+# EVALUATION CONFIGURATION
+# ============================================================================
+evaluation:
+  output_dir: "evaluations"
+
+  # Class names for plots and reports (used when class_mapping is null)
+  class_names:
+    - "W_lep+jets"
+    - "W_had+jets"
+    - "Z_lep+jets"
+    - "Z_had+jets"
+    - "Z_inv+jets"
+    - "WW_leplep"
+    - "WW_lephad"
+    - "WZ_leplep"
+    - "WZ_lephad"
+    - "WZ_lepinv"
+    - "WZ_hadlep"
+    - "WZ_hadinv"
+    - "ZZ_leplep"
+    - "ZZ_lephad"
+    - "ZZ_invinv"
+    - "ZZ_hadinv"
+    - "ttbar_leplep"
+    - "ttbar_lephad"
+    - "ttbar_hadhad"
+    - "QCD"
+
+  # ==========================================================================
+  # CLASS MAPPING FOR EVALUATION (Optional)
+  # ==========================================================================
+  # Allows remapping/merging original classes to new evaluation classes.
+  # When enabled, evaluation metrics are computed on the remapped classes.
+  #
+  # Format: {eval_class_name: [list of original class indices to merge]}
+  #
+  # Example 1: null (default) - Use all original classes
+  class_mapping: null
+  #
+  # Example 2: Merge similar physics processes into 4 major categories
+  # class_mapping:
+  #   "W+jets": [0, 1]             # W_lep+jets (0) + W_had+jets (1)
+  #   "Z+jets": [2, 3, 4]          # Z_lep+jets (2) + Z_had+jets (3) + Z_inv+jets (4)
+  #   "Diboson": [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]  # All WW/WZ/ZZ
+  #   "ttbar": [16, 17, 18]        # ttbar_leplep (16) + ttbar_lephad (17) + ttbar_hadhad (18)
+  #   "QCD": [19]                  # QCD (19)
+  #
+  #
+  # Notes:
+  # - Each original class index can only appear in ONE eval class
+  # - Original classes not included in any mapping are excluded from evaluation
+  # - When class_mapping is set, class_names list is ignored (eval class names
+  #   come from the mapping keys)
+  # ==========================================================================
+
+  # Plot configuration
+  plots:
+    roc_curves:
+      enabled: true
+    confusion_matrix:
+      enabled: true
+
+      # Text annotation control for confusion matrix
+      # Auto-adapts for optimal readability based on number of classes
+      show_text: 'auto'              # 'auto' (recommended), true, or false
+      show_text_threshold: 15        # Hide text when num_classes > threshold (only for 'auto' mode)
+      label_fontsize: null           # Auto-scale (recommended), or set custom size (e.g., 8)

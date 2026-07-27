@@ -1,0 +1,78 @@
+name: QCD_jet_btag
+
+data:
+  data_path: "atlas_data"
+
+  sm_mc_dsids: ["364700","364701","364702","364703","364704","364705","364706",
+                "364707","364708","364709","364710","364711","364712"]
+  sm_mc_release: "2024r-pp"
+  sm_mc_skim: ""
+
+  catalog_limit: 10
+  events_per_dsid_limit: 100000
+  event_limit: null
+
+  run_numbers: []
+  signal_keys: []
+
+  track_features: ["eta", "pt", "phi", "d0", "z0", "chiSquared"]
+  track_cuts:
+    - {feature: "d0", min: -10.0, max: 10.0}
+
+  max_tracks: 30
+  sort_by: "pt"
+
+  model_input_features: ["eta", "pt", "phi", "d0", "z0", "chiSquared"]
+
+  track_preprocessing:
+    eta: {method: "scale", divisor: 2.5}
+    pt: {method: "log", add: 0.001, scale: 0.2, divisor: 5.0}
+    phi: {method: "scale", divisor: 3.0}
+    d0: {method: "scale", divisor: 10.0}
+    z0: {method: "scale", divisor: 200.0}
+    chiSquared: {method: "scale", divisor: 300.0}
+
+  jet_features: []
+  max_jets: 10
+  electron_features: []
+  max_electrons: 5
+
+  # =========================================================================
+  # Per-event b-tag label for downstream classification
+  # =========================================================================
+  # Branch: AntiKt4TruthDressedWZJetsAuxDyn.HadronConeExclTruthLabelID
+  # Leading jet (index 0, already pT-sorted):
+  #   label == 5  → b-jet  → class 1
+  #   label != 5  → non-b  → class 0
+  #   no jet      → class 2 (extremely rare in QCD)
+  #
+  # Stored in NPZ as: targets_leading_jet_btag  (integer values 0, 1, or 2)
+  # Used by downstream config via label_key: "leading_jet_btag"
+  # =========================================================================
+  regression_targets:
+    - name: "leading_jet_btag"
+      source: "leading_jet_btag"
+      # No preprocessing: values are integer class indices (0, 1, 2)
+
+  train_fraction: 0.7
+  val_fraction: 0.15
+  test_fraction: 0.15
+  random_seed: 42
+  shuffle: false
+
+  output_dir: "processed_data/jet_btag/QCD"
+
+model:
+  type: "autoencoder"
+  encoder_layers: [128, 64]
+  latent_dim: 32
+  decoder_layers: [64, 128]
+  activation: "relu"
+  dropout: 0.1
+  batch_norm: false
+  loss: "mse"
+
+training:
+  batch_size: 128
+  epochs: 10
+  learning_rate: 0.001

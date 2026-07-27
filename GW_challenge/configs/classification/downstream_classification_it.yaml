@@ -1,0 +1,165 @@
+# Downstream Task: Multi-class Signal Classification
+
+name: downstream_3_signals_classification_it
+# ============================================================================
+# PRETRAINED MODEL CONFIGURATION
+# ============================================================================
+pretrained:
+  # Path to pretrained autoencoder weights
+  model_path: "pretrained_backbones/3.3M_unsym_backbone_20M_training_events/training/best_model.keras"
+
+  # Path to pretrained model's config (to reconstruct encoder architecture)
+  config_path: "pretrained_backbones/3.3M_unsym_backbone_20M_training_events/config.yaml"
+
+  # Weight handling
+  reinitialize_weights: true  # If true, reinitialize encoder weights (architecture only)
+
+# ============================================================================
+# DOWNSTREAM DATA CONFIGURATION
+# ============================================================================
+data:
+
+  datasets:
+    - name: 'Background'
+      data_dir: 'GW_challenge/processed_data/background'
+      sampling:
+        train: {offset: 0.0, limit: 1.0, fraction: 1.0}  
+        val: {offset: 0.0, limit: 1.0, fraction: 1.0} 
+        test: {offset: 0.0, limit: 1.0, fraction: 1.0}
+      class_id: 0
+    - name: 'BBH'
+      data_dir: 'GW_challenge/processed_data/bbh'
+      sampling:
+        train: {offset: 0.0, limit: 1.0, fraction: 1.0}  
+        val: {offset: 0.0, limit: 1.0, fraction: 1.0} 
+        test: {offset: 0.0, limit: 1.0, fraction: 1.0}
+      class_id: 1
+    - name: 'Unexpected GW'
+      data_dir: 'GW_challenge/processed_data/sglf'
+      sampling:
+        train: {offset: 0.0, limit: 1.0, fraction: 1.0}  
+        val: {offset: 0.0, limit: 1.0, fraction: 1.0} 
+        test: {offset: 0.0, limit: 1.0, fraction: 1.0}
+      class_id: 2
+
+
+
+  # Balance classes (subsample to equal class sizes)
+  balance_classes:
+    train: false 
+    val: false 
+    test: false
+
+  # Random seed for data selection and shuffle
+  # NOTE: This seed controls WHICH data is selected and shuffle order,
+  #       but does NOT control model weight initialization or dropout
+  random_seed: 42
+
+# ============================================================================
+# CLASSIFICATION MODEL CONFIGURATION
+# ============================================================================
+model:
+  type: "classification"
+
+  # Number of classes
+  num_classes: 3
+
+  # Loss function (categorical_crossentropy is standard for multi-class classification)
+  loss: "categorical_crossentropy"  # Options: categorical_crossentropy, focal_loss (future)
+
+  # Encoder configuration
+  freeze_encoder: true  # true = linear probe, false = fine-tuning
+
+  # Classification head architecture
+  head:
+    # Hidden layers: null or [] = linear probe (single Dense layer)
+    # List of integers = MLP head with hidden layers
+    # NOTE: Output layer neurons = num_classes (auto-determined)
+    #
+    # Linear probe (default): latent_dim → num_classes
+    hidden_layers: null
+    #
+    # MLP examples:
+    # hidden_layers: [128]          → latent_dim → 128 → num_classes
+    # hidden_layers: [128, 64]      → latent_dim → 128 → 64 → num_classes
+    # hidden_layers: [256, 128, 64] → latent_dim → 256 → 128 → 64 → num_classes
+
+    # Activation for hidden layers (only used if hidden_layers != null)
+    activation: "relu"
+
+    # Dropout rate for hidden layers (only used if hidden_layers != null)
+    dropout: 0.0
+
+    # Batch normalization in head (only used if hidden_layers != null)
+    batch_norm: false
+
+# ============================================================================
+# TRAINING CONFIGURATION
+# ============================================================================
+training:
+  batch_size: 4096       # Smaller than 30720 (3-class GW, modest dataset)
+  epochs: 1000           # Match foundation model epochs
+
+  # Random seed for model training (controls weight initialization, dropout, etc.)
+  # NOTE: This is DIFFERENT from data.random_seed (which controls data selection)
+  random_seed: 42
+
+  # Learning rates
+  # If freeze_encoder=true, only head_learning_rate is used
+  # If freeze_encoder=false, both are used (typically encoder_lr = 0.1 × head_lr)
+  head_learning_rate: 0.001        # LR for classification head (typical: 1e-3 to 1e-2)
+  encoder_learning_rate: 0.001    # LR for encoder fine-tuning (typical: 1e-4 to 1e-3)
+
+  # Weight decay (L2 regularization)
+  # Set to 0.0 to disable weight decay (default behavior)
+  # Typical values: 1e-5, 1e-4, 1e-3, 1e-2
+  # encoder_weight_decay defaults to 10% of head_weight_decay if not specified
+  head_weight_decay: 0.0           # Weight decay for classification head
+  encoder_weight_decay: 0.0        # Weight decay for encoder (only used if freeze_encoder=false)
+
+  # Learning rate scheduler
+  lr_scheduler: "constant"  # Options: "constant", "reduce_on_plateau"
+  lr_reduction_factor: 0.5           # Reduce LR by this factor when validation loss plateaus
+  lr_patience: 20                    # Wait this many epochs before reducing LR
+  lr_min: 1e-7                       # Minimum learning rate
+
+  # Early stopping
+  early_stopping: true
+  patience: 30                       # Stop if no improvement for this many epochs
+
+  # Checkpointing
+  checkpoint_dir: "runs"
+  save_every: 20
+  keep_last_n: 3
+
+  # Logging
+  log_every: 50
+
+  # Device
+  device: "cuda"
+  num_workers: 4
+
+# ============================================================================
+# EVALUATION CONFIGURATION
+# ============================================================================
+evaluation:
+  output_dir: "evaluations"
+
+  # Class names for plots and reports (used when class_mapping is null)
+  class_names:
+    - "Background"
+    - "BBH"
+    - "Unexpected GW"
+
+  # Plot configuration
+  plots:
+    roc_curves:
+      enabled: true
+    confusion_matrix:
+      enabled: true
+
+      # Text annotation control for confusion matrix
+      # Auto-adapts for optimal readability based on number of classes
+      show_text: 'auto'              # 'auto' (recommended), true, or false
+      show_text_threshold: 15        # Hide text when num_classes > threshold (only for 'auto' mode)
+      label_fontsize: null           # Auto-scale (recommended), or set custom size (e.g., 8)

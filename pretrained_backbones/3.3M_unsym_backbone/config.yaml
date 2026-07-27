@@ -1,0 +1,205 @@
+name: deep_encoder2_lat128_dropprogressive_seed42
+data:
+  data_path: atlas_data
+  run_numbers: first:3
+  signal_keys: []
+  catalog_limit: 20
+  event_limit: null
+  track_features:
+  - eta
+  - pt
+  - phi
+  - d0
+  - z0
+  - chiSquared
+  track_cuts:
+  - feature: d0
+    min: -10.0
+    max: 10.0
+  max_tracks: 30
+  sort_by: pt
+  model_input_features:
+  - eta
+  - pt
+  - phi
+  - d0
+  - z0
+  - chiSquared
+  track_preprocessing:
+    eta:
+      method: scale
+      divisor: 2.5
+    pt:
+      method: log
+      add: 0.001
+      scale: 0.2
+      divisor: 5.0
+    phi:
+      method: scale
+      divisor: 3.0
+    d0:
+      method: scale
+      divisor: 10.0
+    z0:
+      method: scale
+      divisor: 200.0
+    chiSquared:
+      method: scale
+      divisor: 300.0
+  jet_features: []
+  jet_cuts: []
+  max_jets: 0
+  jet_preprocessing: {}
+  electron_features: []
+  electron_cuts: []
+  max_electrons: 0
+  electron_preprocessing: {}
+  padding_value: 0.0
+  apply_normalization: false
+  train_fraction: 0.7
+  val_fraction: 0.15
+  test_fraction: 0.15
+  shuffle: true
+  random_seed: 42
+  output_dir: processed_data
+model:
+  type: autoencoder
+  encoder_layers:
+  - 2048
+  - 1024
+  - 512
+  latent_dim: 128
+  decoder_layers:
+  - 128
+  - 256
+  - 512
+  activation: gelu
+  dropout:
+  - 0.0
+  - 0.05
+  - 0.1
+  batch_norm: false
+  loss: huber
+  use_variational: false
+  beta: 1.0
+training:
+  batch_size: 92160
+  epochs: 1000
+  learning_rate: 0.0008
+  lr_scheduler: reduce_on_plateau
+  lr_reduction_factor: 0.5
+  lr_patience: 20
+  lr_min: 1e-7
+  early_stopping: true
+  patience: 30
+  checkpoint_dir: runs/hypersearch/stage2_mixed
+  save_every: 30
+  keep_last_n: 3
+  log_every: 100
+  device: cuda
+  num_workers: 4
+evaluation:
+  output_dir: evaluations
+  plots:
+    feature_histograms:
+      enabled: true
+      bins: 100
+      alpha: 0.6
+      features:
+      - eta
+      - pt
+      - phi
+      - d0
+      - z0
+      - chiSquared
+      x_ranges:
+        eta:
+        - -1.5
+        - 1.5
+        pt:
+        - -2.0
+        - 2.0
+        phi:
+        - -1.5
+        - 1.5
+        d0:
+        - -1.5
+        - 1.5
+        z0:
+        - -1.5
+        - 1.5
+        chiSquared:
+        - -0.2
+        - 1.5
+    leading_track:
+      enabled: true
+      bins: 100
+      alpha: 0.6
+      features:
+      - eta
+      - pt
+      - phi
+      - d0
+      - z0
+      - chiSquared
+      x_ranges:
+        eta:
+        - -1.5
+        - 1.5
+        pt:
+        - -2.0
+        - 2.0
+        phi:
+        - -1.5
+        - 1.5
+        d0:
+        - -1.5
+        - 1.5
+        z0:
+        - -1.5
+        - 1.5
+        chiSquared:
+        - -0.2
+        - 1.5
+    subleading_track:
+      enabled: true
+      bins: 100
+      alpha: 0.6
+      features:
+      - eta
+      - pt
+      - phi
+      - d0
+      - z0
+      - chiSquared
+      x_ranges:
+        eta:
+        - -1.5
+        - 1.5
+        pt:
+        - -2.0
+        - 2.0
+        phi:
+        - -1.5
+        - 1.5
+        d0:
+        - -1.5
+        - 1.5
+        z0:
+        - -1.5
+        - 1.5
+        chiSquared:
+        - -0.2
+        - 1.5
+    event_features:
+      enabled: true
+      bins: 100
+      alpha: 0.6
+      x_ranges:
+        vector_sum_pt: null
+        scalar_sum_pt: null
+        scalar_sum_p: null
+  metrics:
+  - test_loss
+  - per_feature_mse
+  - per_feature_mae

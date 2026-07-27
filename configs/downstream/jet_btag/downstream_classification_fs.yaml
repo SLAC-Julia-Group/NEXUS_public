@@ -1,0 +1,207 @@
+name: jet_btag_fs
+
+# ============================================================
+# fs = From scratch fine-tune
+# Encoder architecture from pretrained backbone, weights reinitialized.
+# Baseline: what's achievable without any pretraining?
+# ============================================================
+
+pretrained:
+  model_path: "pretrained_backbones/3.3M_unsym_backbone/training/best_model.keras"
+  config_path: "pretrained_backbones/3.3M_unsym_backbone/config.yaml"
+  reinitialize_weights: true   # Random init
+
+data:
+  train_data_fraction: 1.0
+  dsid_sampling_mode:
+      train: "random"
+      val: "sequential"
+      test: "sequential"
+  datasets:
+    - name: "QCD"
+      data_dir: "processed_data/jet_btag/QCD"
+      label_key: "leading_jet_btag"
+      filter_negative_weights:
+        train: true
+        val: true
+        test: false
+      allow_oversampling:
+        train: true
+        val: false
+        test: false
+      dsid_sampling:
+        train:
+          '364700': 7692
+          '364701': 7692
+          '364702': 7692
+          '364703': 7692
+          '364704': 7692
+          '364705': 7692
+          '364706': 7692
+          '364707': 7692
+          '364708': 7692
+          '364709': 7692
+          '364710': 7692
+          '364711': 7692
+          '364712': 7692
+        val:
+          '364700': 769
+          '364701': 769
+          '364702': 769
+          '364703': 769
+          '364704': 769
+          '364705': 769
+          '364706': 769
+          '364707': 769
+          '364708': 769
+          '364709': 769
+          '364710': 769
+          '364711': 769
+          '364712': 769
+        test: null
+
+    - name: "W_had+jets"
+      data_dir: "processed_data/jet_btag/W_had+jets"
+      label_key: "leading_jet_btag"
+      filter_negative_weights:
+        train: true
+        val: true
+        test: false
+      allow_oversampling:
+        train: true
+        val: false
+        test: false
+      dsid_sampling:
+        train:
+          '700843': 100000
+        val:
+          '700843': 10000
+        test: null
+
+    - name: "ttbar_hadhad"
+      data_dir: "processed_data/jet_btag/ttbar_hadhad"
+      label_key: "leading_jet_btag"
+      filter_negative_weights:
+        train: true
+        val: true
+        test: false
+      allow_oversampling:
+        train: true
+        val: false
+        test: false
+      dsid_sampling:
+        train:
+          '411316': 300000
+        val:
+          '411316': 10000
+        test: null
+
+    - name: "ttbar_lephad"
+      data_dir: "processed_data/jet_btag/ttbar_lephad"
+      label_key: "leading_jet_btag"
+      filter_negative_weights:
+        train: true
+        val: true
+        test: false
+      allow_oversampling:
+        train: true
+        val: false
+        test: false
+      dsid_sampling:
+        train:
+          '411233': 300000
+        val:
+          '411233': 10000
+        test: null
+
+    - name: "ttbar_leplep"
+      data_dir: "processed_data/jet_btag/ttbar_leplep"
+      label_key: "leading_jet_btag"
+      filter_negative_weights:
+        train: true
+        val: true
+        test: false
+      allow_oversampling:
+        train: true
+        val: false
+        test: false
+      dsid_sampling:
+        train:
+          '411234': 300000
+        val:
+          '411234': 10000
+        test: null
+
+    - name: "Z_had+jets"
+      data_dir: "processed_data/jet_btag/Z_had+jets"
+      label_key: "leading_jet_btag"
+      filter_negative_weights:
+        train: true
+        val: true
+        test: false
+      allow_oversampling:
+        train: true
+        val: false
+        test: false
+      dsid_sampling:
+        train:
+          '700849': 50000
+          '700855': 50000
+        val:
+          '700849': 5000
+          '700855': 5000
+        test: null
+
+  random_seed: 42
+
+model:
+  type: "classification"
+  num_classes: 3
+  loss: "categorical_crossentropy"
+  freeze_encoder: false
+
+  head:
+    hidden_layers: null
+    activation: "relu"
+    dropout: 0.0
+    batch_norm: false
+
+training:
+  batch_size: 30720
+  epochs: 1000
+  random_seed: 42
+
+  head_learning_rate: 0.001
+  encoder_learning_rate: 0.001
+
+  lr_scheduler: "constant"
+  lr_reduction_factor: 0.5
+  lr_patience: 20
+  lr_min: 1e-7
+
+  early_stopping: true
+  patience: 30
+
+  checkpoint_dir: "runs"
+  save_every: 20
+  keep_last_n: 3
+  log_every: 50
+  device: "cuda"
+  num_workers: 4
+
+evaluation:
+  class_names: ["non-b jet", "b-jet", "no jet"]
+
+  ovo_roc_curves:
+    - pos_class: 1
+      neg_class: 0
+      exclude_classes: [2]
+      name: "b-jet vs non-b"
+
+  plots:
+    roc_curves:
+      enabled: true
+    confusion_matrix:
+      enabled: true
+      show_text: 'auto'
+

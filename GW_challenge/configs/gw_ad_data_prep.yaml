@@ -1,0 +1,91 @@
+name: gw_ad_data_prep
+
+data:
+  # Compatibility fields for Config class (not used for GW data)
+  run_numbers: []
+  signal_keys: []
+
+  # Raw data paths
+  data_path: 'data/gw_ad/'  # edit to point at your local GW challenge data
+  background_file: 'background.npz'
+  bbh_file: 'bbh_for_challenge.npy'
+  sglf_file: 'sglf_for_challenge.npy'
+
+  # Output directory
+  output_dir: 'GW_challenge/processed_data'
+
+  # Global default random seed
+  random_seed: 42
+
+  # Data split configuration (per signal type)
+  # Each signal can have different split modes:
+  #   - 'train_val_test': Split into train/val/test (configurable fractions)
+  #   - 'test_only': Only generate test split (all data goes to test)
+  split_config:
+    background:
+      split_mode: 'train_val_test'
+      train_fraction: 0.8   # 80k
+      val_fraction: 0.1     # 10k
+      test_fraction: 0.1    # 10k
+      random_seed: null     # null = use global random_seed
+    bbh:
+      split_mode: 'train_val_test'  # Changed from test_only to support training
+      train_fraction: 0.8
+      val_fraction: 0.1
+      test_fraction: 0.1
+      random_seed: null
+    sglf:
+      split_mode: 'train_val_test'  # Changed from test_only to support training
+      train_fraction: 0.8
+      val_fraction: 0.1
+      test_fraction: 0.1
+      random_seed: null
+
+  # GW-specific parameters
+  max_tracks: 30        # 15 segments × 2 detectors
+  n_segments: 15        # Number of time segments per detector
+  segment_length: 13    # Time points per segment (15×13=195, covers most of 200)
+
+  # Feature configuration
+  # Features extracted per segment: [energy_centroid, std, time_centroid, tail_asymmetry, dt, kurtosis_shifted]
+  # Corresponding to track features: [eta, pt, phi, d0, z0, chiSquared]
+  # - energy_centroid: Energy distribution position in segment [-1,1] (analogous to eta)
+  # - time_centroid: Time-weighted centroid normalized to [-π,π] (analogous to phi)
+  # - tail_asymmetry: Tail distribution asymmetry (analogous to d0)
+  # - dt: Time delay between detectors via cross-correlation (analogous to z0)
+  gw_features: ['energy_centroid', 'std', 'time_centroid', 'tail_asymmetry', 'dt', 'kurtosis_shifted']
+
+  # Feature order (specifies the order of features in the output)
+  # Default maintains backward compatibility with original implementation
+  # Example for circular shift: ['kurtosis_shifted', 'energy_centroid', 'std', 'time_centroid', 'tail_asymmetry', 'dt']
+  feature_order: ['energy_centroid', 'std', 'time_centroid', 'tail_asymmetry', 'dt', 'kurtosis_shifted']
+
+  # Preprocessing (reserved for future use, currently not applied)
+  # Structure mirrors track_preprocessing in foundation model
+  gw_preprocessing:
+    energy_centroid:
+      method: 'scale'  # Options: 'none', 'scale', 'log', etc.
+      divisor: 0.65
+    std:
+      method: 'log'
+      add: 0.001
+      scale: 0.5
+      divisor: 2.0
+    time_centroid:
+      method: 'scale'
+      divisor: 3.0     # Range [-π, π], similar to phi preprocessing
+    tail_asymmetry:
+      method: 'scale'
+      divisor: 20.0
+    dt:
+      method: 'scale'
+      divisor: 0.0012    # Time delay in seconds (max ~0.01s for H-L separation)
+    kurtosis_shifted:
+      method: 'scale'
+      divisor: 10.0
+
+  # Sampling rate (Hz)
+  sampling_rate: 4096
+
+# Model compatibility (matches foundation model expectation)
+model_input_features: ['energy_centroid', 'std', 'time_centroid', 'tail_asymmetry', 'dt', 'kurtosis_shifted']
